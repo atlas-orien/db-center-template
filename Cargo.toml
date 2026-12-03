@@ -9,7 +9,6 @@ resolver = "3"
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-description = "A clean, layered Rust application based on db-core-rs"
 authors = ["Atlas Form"]
 license = "MIT OR Apache-2.0"
 
@@ -26,18 +25,18 @@ tracing-appender = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 dotenvy = "0.15"
-validator = { version = "0.20", features = ["derive"] }
+validator = { version = "0.21", features = ["derive"] }
 time = { version = "0.3", features = ["macros", "serde", "formatting", "parsing"] }
 async-trait = "0.1"
 uuid = { version = "1", features = ["serde", "v4"] }
 db-core = { package = "db-core-rs", version = "0.1.4" }
-sea-orm = { version = "2.0.0-rc", features = [
+sea-orm = { version = "2", features = [
     "sqlx-postgres",
     "runtime-tokio-rustls",
     "macros",
     "with-uuid",
 ] }
-sea-orm-migration = { version = "~2.0.0-rc.19", features = [
+sea-orm-migration = { version = "2", features = [
     "runtime-tokio-rustls",
     "sqlx-postgres",
     "with-time",
@@ -49,11 +48,11 @@ axum = { version = "=0.8.9", features = ["macros", "multipart", "ws"] }
 toolcraft-axum-kit = "0.2.10"
 toolcraft-config = "0.2.0"
 toolcraft-jwt = "0.3.6"
-toolcraft-request = "0.2.3"
+toolcraft-request = "0.2.7"
 toolcraft-utils = "0.2.2"
 model-gateway-rs = "0.2.4"
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 reqwest = { version = "0.12", features = ["blocking", "json"] }
 url = "2"
