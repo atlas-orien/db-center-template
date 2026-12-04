@@ -6,6 +6,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::{Value, json};
+use toolcraft_request::{HeaderMap, Request};
 
 use crate::common::{XtaskContext, sql_escape};
 
@@ -37,32 +38,46 @@ pub fn run() -> Result<()> {
         bail!("错误：密码不能为空");
     }
 
-    let client = reqwest::blocking::Client::new();
-    let login_response: Value = client
-        .post(&login_url)
-        .json(&json!({
-            "identifier": identifier,
-            "password": password,
-        }))
-        .send()
-        .context("登录 auth 失败")?
-        .error_for_status()
-        .context("auth 登录返回错误状态")?
-        .json()
-        .context("解析登录响应失败")?;
+    let login_response = tokio::runtime::Runtime::new()
+        .context("创建 HTTP runtime 失败")?
+        .block_on(async {
+            let client = Request::new().context("初始化 auth 请求客户端失败")?;
+            let response = client
+                .post(
+                    &login_url,
+                    &json!({
+                        "identifier": identifier,
+                        "password": password,
+                    }),
+                    None,
+                )
+                .await
+                .context("登录 auth 失败")?;
+            if !response.status().is_success() {
+                bail!("auth 登录返回错误状态: {}", response.status());
+            }
+            let login_response: Value = response.json().await.context("解析登录响应失败")?;
 
-    let access_token = find_string_field(&login_response, "accessToken")
-        .context("错误：登录响应中缺少 accessToken")?;
+            let access_token = find_string_field(&login_response, "accessToken")
+                .context("错误：登录响应中缺少 accessToken")?;
 
-    let me_response: Value = client
-        .get(&me_url)
-        .bearer_auth(&access_token)
-        .send()
-        .context("读取 auth 用户信息失败")?
-        .error_for_status()
-        .context("auth 用户信息返回错误状态")?
-        .json()
-        .context("解析 auth 用户信息失败")?;
+            let mut headers = HeaderMap::new();
+            headers
+                .insert("Authorization", format!("Bearer {access_token}"))
+                .context("构造 auth Authorization 请求头失败")?;
+            let response = client
+                .get(&me_url, None, Some(headers))
+                .await
+                .context("读取 auth 用户信息失败")?;
+            if !response.status().is_success() {
+                bail!("auth 用户信息返回错误状态: {}", response.status());
+            }
+            let me_response: Value = response.json().await.context("解析 auth 用户信息失败")?;
+
+            Ok::<_, anyhow::Error>((access_token, me_response))
+        })?;
+
+    let (access_token, me_response) = login_response;
 
     let payload = me_response.get("data").unwrap_or(&me_response);
     let mut user_id = payload
